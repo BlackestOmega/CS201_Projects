@@ -92,6 +92,15 @@ public:
     std::vector<Doctor> all() const;
 
     /**
+     * @brief Removes a doctor by exact key.
+     * @param name Full name.
+     * @param age Age in years.
+     * @param dob Date of birth, YYYY-MM-DD.
+     * @return true if a doctor was removed; false if there was none.
+     */
+    bool remove(const std::string& name, int age, const std::string& dob);
+
+    /**
      * @brief Number of doctors stored.
      * @return Doctor count.
      */

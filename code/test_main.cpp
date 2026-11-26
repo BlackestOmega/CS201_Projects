@@ -172,6 +172,116 @@ static void testStress() {
 }
 
 // ===========================================================================
+//  BTree deletion
+// ===========================================================================
+
+static void testRemoveBasics() {
+    section("BTree remove: basics");
+    BTree<int> empty(2);
+    CHECK(!empty.remove(5));                 // nothing to remove
+
+    BTree<int> one(2);
+    one.insert(5);
+    CHECK(one.remove(5));
+    CHECK(one.empty());                      // root leaf deleted -> root_ == nullptr
+    CHECK(one.size() == 0);
+    CHECK(one.find(5) == nullptr);
+    CHECK(one.insert(5));                    // usable again after emptying
+
+    BTree<int> tree(3);
+    for (int v : {10, 20, 30, 40, 50}) tree.insert(v);   // one leaf, no splits
+    CHECK(!tree.remove(35));                 // not present: false, size unchanged
+    CHECK(tree.size() == 5);
+    CHECK(tree.remove(30));                  // case 1
+    CHECK(tree.size() == 4);
+    CHECK((collect(tree) == std::vector<int>{10, 20, 40, 50}));
+    CHECK(!tree.remove(30));                 // already gone
+}
+
+static void testRemoveCases() {
+    section("BTree remove: each CLRS case, t = 2");
+    // 1..10 at t = 2 gives    [4]
+    //                    [2]      [6 | 8]
+    //                 [1] [3]  [5] [7] [9 | 10]
+    auto build = [] {
+        auto* t = new BTree<int>(2);
+        for (int v = 1; v <= 10; ++v) t->insert(v);
+        return t;
+    };
+    auto expectAllBut = [](BTree<int>& t, std::vector<int> gone) {
+        std::vector<int> want;
+        for (int v = 1; v <= 10; ++v)
+            if (std::find(gone.begin(), gone.end(), v) == gone.end()) want.push_back(v);
+        return collect(t) == want;
+    };
+
+    { auto* t = build(); CHECK(t->remove(10)); CHECK(expectAllBut(*t, {10})); delete t; }  // 1: leaf w/ spare
+    { auto* t = build(); CHECK(t->remove(8));  CHECK(expectAllBut(*t, {8}));  delete t; }  // 2b: successor
+    { auto* t = build(); CHECK(t->remove(6));  CHECK(expectAllBut(*t, {6}));  delete t; }  // 2c: merge
+    { auto* t = build(); CHECK(t->remove(4));  CHECK(expectAllBut(*t, {4}));  delete t; }  // root key
+    { auto* t = build(); CHECK(t->remove(1));  CHECK(expectAllBut(*t, {1}));  delete t; }  // 3b: merge + root shrink
+    { auto* t = build(); CHECK(t->remove(5));  CHECK(expectAllBut(*t, {5}));  delete t; }  // 3a: borrow
+    { auto* t = build(); CHECK(t->remove(3)); CHECK(t->remove(2)); CHECK(t->remove(1));
+      CHECK(expectAllBut(*t, {1, 2, 3})); delete t; }                                       // repeated shrink
+}
+
+// Insert everything, then remove in a DIFFERENT random order, checking against std::set.
+static void removeStress(int t, int n, unsigned seed) {
+    BTree<int> tree(t);
+    std::set<int> ref;
+    std::mt19937 rng(seed);
+    std::vector<int> vals;
+    for (int i = 0; i < n; ++i) vals.push_back(static_cast<int>(rng() % (n * 2)));
+    for (int v : vals) { tree.insert(v); ref.insert(v); }
+
+    std::vector<int> order(ref.begin(), ref.end());
+    std::shuffle(order.begin(), order.end(), rng);
+
+    bool ok = true;
+    for (std::size_t i = 0; i < order.size() && ok; ++i) {
+        int v = order[i];
+        ok = tree.remove(v) && tree.find(v) == nullptr && !tree.remove(v);
+        ref.erase(v);
+        ok = ok && tree.size() == ref.size();
+        // full comparison every 50 removals (and at the end) keeps it fast
+        if (ok && (i % 50 == 0 || ref.size() < 20))
+            ok = collect(tree) == std::vector<int>(ref.begin(), ref.end());
+        if (!ok) std::cerr << "    (failed removing " << v << ", t=" << t << ")\n";
+    }
+    CHECK(ok);
+    CHECK(tree.empty());
+    CHECK(tree.size() == 0);
+
+    for (int v : vals) tree.insert(v);       // reusable after being emptied
+    CHECK(tree.size() == std::set<int>(vals.begin(), vals.end()).size());
+}
+
+static void testRemoveStress() {
+    section("BTree remove: random insert/remove vs std::set, t = 2, 3, 10");
+    for (int t : {2, 3, 10}) {
+        removeStress(t, 100, 7);
+        removeStress(t, 3000, 99);
+    }
+}
+
+static void testDoctorDBRemove() {
+    section("DoctorDB remove");
+    DoctorDB db(2);
+    Doctor a, b;
+    Doctor::fromCsv("Bob Day,50,1976-01-01,Cardiology,8:00 AM,4:00 PM", a);
+    Doctor::fromCsv("Bob Day,50,1976-02-02,Pathology,12:00 PM,10:00 PM", b);  // same name+age
+    db.add(a);
+    db.add(b);
+    CHECK(!db.remove("Bob Day", 50, "1999-09-09"));   // wrong dob: nothing removed
+    CHECK(db.count() == 2);
+    CHECK(db.remove("Bob Day", 50, "1976-01-01"));
+    CHECK(db.count() == 1);
+    CHECK(!db.find("Bob Day", 50, "1976-01-01").has_value());
+    CHECK(db.find("Bob Day", 50, "1976-02-02").has_value());   // the other Bob stays
+    CHECK(db.findByName("Bob Day").size() == 1);
+}
+
+// ===========================================================================
 //  Doctor
 // ===========================================================================
 
@@ -637,6 +747,10 @@ int main() {
     testFirstSplit();
     testPrintLevels();
     testStress();
+    testRemoveBasics();
+    testRemoveCases();
+    testRemoveStress();
+    testDoctorDBRemove();
 
     testToMinutes();
     testFromCsv();

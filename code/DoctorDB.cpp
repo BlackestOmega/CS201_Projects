@@ -72,4 +72,12 @@ std::vector<Doctor> DoctorDB::all() const {
     tree_.forEach([&](const Doctor& d) { out.push_back(d); });
     return out;
 }
+
+bool DoctorDB::remove(const std::string& name, int age, const std::string& dob) {
+    Doctor key; 
+    key.name = name;
+    key.age = age;
+    key.dob = dob;
+    return tree_.remove(key);
+}
  

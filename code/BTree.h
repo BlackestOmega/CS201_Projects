@@ -13,6 +13,7 @@
 #include <iostream>
 #include <queue>
 #include <stdexcept>
+#include <sys/types.h>
 #include <vector>
 
 /**
@@ -84,6 +85,16 @@ class BTree {
  * @param x Root of the subtree to free; nullptr is allowed and does nothing.
  */
     void destroy(Node* x);
+    int findIndex(const Node* x, const T& k) const;   
+    void removeFrom(Node* x, const T& k);            
+    void removeFromLeaf(Node* x, int idx);           
+    void removeFromInternal(Node* x, int idx);      
+    T predecessor(const Node* x, int idx) const;  
+    T successor(const Node* x, int idx) const;       
+    void fill(Node* x, int idx);                     
+    void borrowFromPrev(Node* x, int idx);            
+    void borrowFromNext(Node* x, int idx);            
+    void merge(Node* x, int idx); 
 
 public:
     /**
@@ -114,7 +125,9 @@ public:
  * @warning The pointer can become invalid after the next insert, because splits
  *          move keys between nodes. Copy the value if you need to keep it.
  */
-    const T* find(const T& k) const;  
+    const T* find(const T& k) const; 
+    bool remove(const T& k); 
+
     /**
  * @brief Calls visit on every key in ascending order.
  * @param visit Function called once per key.
@@ -290,6 +303,162 @@ void BTree<T>::printLevels(std::ostream& os) const {
             }
         }
     }
-
     os << "\n";
+}
+
+template <typename T>
+bool BTree<T>::remove(const T& k) {
+    if(find(k) == nullptr){
+        return false;
+    }
+
+    removeFrom(root_, k);
+    if (root_->keys.empty() && root_->leaf) {
+        delete (root_);
+        root_ = nullptr;
+    }
+    else if(root_->keys.empty() && !root_->leaf){
+        Node* old = root_;
+        root_ = root_->children[0];
+        old->children.clear();
+        delete old;
+    }
+    --count_;
+    return true;
+}
+
+template <typename T>
+int BTree<T>::findIndex(const Node* x, const T& k) const {
+    int idx = 0;
+    while (idx < (int)x->keys.size() && x->keys[idx] < k) {idx++;}
+    return idx;
+}
+
+template <typename T>
+void BTree<T>::removeFrom(Node* x, const T& k) {
+    int idx = findIndex(x, k);
+    if(idx < (int)x->keys.size() && x->keys[idx] == k){
+        if (x->leaf) {
+            removeFromLeaf(x, idx);
+        } else {
+            removeFromInternal(x, idx);
+        }
+        
+    }else {
+        bool Last = (idx == (int)x->keys.size());
+        if((int)x->children[idx]->keys.size() < t_){
+            fill(x, idx);
+        } 
+        if (Last && idx > x->keys.size()) {
+            removeFrom(x->children[idx-1], k);
+        }else {
+            removeFrom(x->children[idx], k);
+        }
+    
+    }
+}
+
+template <typename T>
+void BTree<T>::removeFromLeaf(Node* x, int idx) {
+    x->keys.erase(x->keys.begin() + idx);
+}
+
+template <typename T>
+void BTree<T>::removeFromInternal(Node* x, int idx) {
+    if((int)x->children[idx]->keys.size() >= t_){
+       T pred = predecessor(x, idx);
+       x->keys[idx] = pred;
+       removeFrom(x->children[idx], pred);
+    }
+    else if ((int)x->children[idx+1]->keys.size() >= t_) {
+        T succ = successor(x, idx);
+        x->keys[idx] = succ;
+        removeFrom(x->children[idx + 1], succ);
+    }
+    else {
+        T k = x->keys[idx];
+        merge(x, idx);
+        removeFrom(x->children[idx], k);
+    }
+}
+
+template <typename T>
+T BTree<T>::predecessor(const Node* x, int idx) const {
+    Node* current = x->children[idx];
+    while(!current->leaf){
+        current = current->children.back();
+    }
+
+    return current->keys.back();
+}
+
+template <typename T>
+T BTree<T>::successor(const Node* x, int idx) const {
+    const Node* current = x->children[idx + 1];   // start at the RIGHT child
+while (!current->leaf) {
+    current = current->children.front();       // step down: FIRST child (a pointer)
+}
+return current->keys.front();                   // after the loop: FIRST key (a value)
+}
+
+template <typename T>
+void BTree<T>::fill(Node* x, int idx) {
+    if(idx > 0 && (int)x->children[idx - 1]->keys.size() >= t_) {
+        borrowFromPrev(x, idx);
+    }
+    else if (idx < (int)x->keys.size() && (int)x->children[idx + 1]->keys.size() >= t_) {
+        borrowFromNext(x, idx);
+    }
+    else{
+        if(idx < x->keys.size()){
+            merge(x, idx);
+        }
+        else {
+            merge(x, idx-1);
+        }
+    }
+}
+
+template <typename T>
+void BTree<T>::borrowFromPrev(Node* x, int idx) {
+    Node* child = x->children[idx];
+    Node* sib = x->children[idx - 1];
+    child->keys.insert(child->keys.begin(), x->keys[idx - 1]);
+    if (!child->leaf) {
+        child->children.insert(child->children.begin(), sib->children.back());
+        sib->children.pop_back();
+    }
+    x->keys[idx - 1] = sib->keys.back();
+    sib->keys.pop_back();
+}
+
+template <typename T>
+void BTree<T>::borrowFromNext(Node* x, int idx) {
+    Node* child = x->children[idx];
+    Node* sib = x->children[idx + 1];
+    child->keys.push_back(x->keys[idx]);
+    if (!child->leaf) {
+        child->children.push_back(sib->children.front());
+        sib->children.erase(sib->children.begin());
+    }
+    x->keys[idx] = sib->keys.front();
+    sib->keys.erase(sib->keys.begin());
+}
+
+template <typename T>
+void BTree<T>::merge(Node* x, int idx) {
+    Node* left  = x->children[idx];
+    Node* right = x->children[idx + 1];
+    left->keys.push_back(x->keys[idx]);
+    left->keys.insert(left->keys.end(), right->keys.begin(), right->keys.end());
+
+    if (!left->leaf) {
+    left->children.insert(left->children.end(), right->children.begin(), right->children.end());
+}
+
+    x->keys.erase(x->keys.begin() + idx);
+    x->children.erase(x->children.begin() + idx + 1);
+
+    right->children.clear();
+    delete right;
 }
