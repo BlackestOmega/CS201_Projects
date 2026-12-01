@@ -27,6 +27,7 @@
 #include "Heap.h"
 #include "Patient.h"
 #include "PatientQueue.h"
+#include "Hospital.h"
 
 // ---------------------------------------------------------------------------
 // Tiny test harness: keeps going after a failure so you see every problem.
@@ -686,6 +687,59 @@ static void testRealPatientFile() {
 }
 
 // ===========================================================================
+//  Hospital: doctor schedules
+// ===========================================================================
+
+static void testDoctorSchedule() {
+    section("Hospital: doctor schedule");
+    const char* docPath = "test_sched_doctors.csv";
+    const char* patPath = "test_sched_patients.csv";
+    {
+        // skill 5 -> 10-minute visits; on shift 8 AM - 4 PM
+        std::ofstream d(docPath);
+        d << "Day Doc,40,1986-01-01,Cardiology,8:00 AM,4:00 PM,5\n";
+        // everyone walks in at 8:00 AM; worst condition should be seen first
+        std::ofstream p(patPath);
+        p << "Ann Able,30,1996-01-01,9,8:00 AM\n"
+          << "Ben Bell,31,1995-01-01,7,8:00 AM\n"
+          << "Cal Cole,32,1994-01-01,5,8:00 AM\n"
+          << "Dee Dunn,33,1993-01-01,3,8:00 AM\n";
+    }
+
+    Hospital h(7 * 60 + 55);                       // 7:55 AM, nobody here yet
+    CHECK(h.loadDoctors(docPath).loaded == 1);
+    CHECK(h.loadPatients(patPath).loaded == 4);
+    CHECK(h.lookupSchedule("Day Doc").empty());    // hasn't seen anyone yet
+
+    h.step(5);                                     // 8:00: arrivals, doctor takes the sickest
+    auto s = h.lookupSchedule("Day Doc");
+    CHECK(s.size() == 1);
+    if (!s.empty()) {
+        CHECK(s[0].apptPatient.name == "Ann Able");
+        CHECK(s[0].startAppt == 8 * 60);
+        CHECK(s[0].endAppt == 8 * 60 + 10);        // skill 5 = 10 minutes
+    }
+
+    for (int i = 0; i < 12; ++i) h.step(5);        // one more hour
+    s = h.lookupSchedule("Day Doc");
+    CHECK(s.size() == 4);                          // everyone has been seen
+    std::vector<std::string> order;
+    for (const Appointment& a : s) order.push_back(a.apptPatient.name);
+    CHECK((order == std::vector<std::string>{"Ann Able", "Ben Bell", "Cal Cole", "Dee Dunn"}));
+    bool backToBack = true;
+    for (std::size_t i = 1; i < s.size(); ++i)
+        backToBack = backToBack && s[i].startAppt >= s[i - 1].endAppt;
+    CHECK(backToBack);                             // no overlapping appointments
+
+    CHECK(h.lookupSchedule("day doc").size() == 4);   // case doesn't matter
+    CHECK(h.lookupSchedule("Nobody").empty());        // unknown name
+    CHECK(h.lookupSchedule("Ann Able").empty());      // patients have no schedule
+
+    std::remove(docPath);
+    std::remove(patPath);
+}
+
+// ===========================================================================
 //  SFML
 // ===========================================================================
 
@@ -773,6 +827,7 @@ int main() {
     testPatientQueue();
     testRealPatientFile();
 
+    testDoctorSchedule();
     testSfml();
 
     std::cout << "\n" << g_pass << " passed, " << g_fail << " failed\n";

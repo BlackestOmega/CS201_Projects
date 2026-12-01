@@ -31,7 +31,6 @@ struct Doctor {
     std::string shiftStart;   // as in the file, e.g. "10:00 PM" (display)
     std::string shiftEnd;
     int skillLevel = 3;       // 1 (junior) to 5 (expert); optional 7th CSV column
-    std::vector<Appointment> schedule;
 
     Doctor() = default;
 

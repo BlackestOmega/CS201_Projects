@@ -95,11 +95,10 @@ void Hospital::assignDoctors() {
 
         // the heap hands back the most urgent patient
         std::optional<Patient> next = waiting_.takeNext();
-        //Appointment newAppt;
-        //newAppt.patientName
-        d.schedule.push_back({*next, clock_, clock_ + d.visitMinutes()});
-        
-        visits_.push_back({*next, d, clock_ + d.visitMinutes()});   
+        int ends = clock_ + d.visitMinutes();
+
+        schedules_[d].push_back({*next, clock_, ends});
+        visits_.push_back({*next, d, ends});
     }
 
 }
@@ -181,13 +180,13 @@ std::vector<std::string> Hospital::lookup(const std::string& name) const {
 }
 
 std::vector<Appointment> Hospital::lookupSchedule(const std::string& name) const {
-    std::vector<Appointment> returnSchedule;
     std::string want = lower(name);
     for (const Doctor& d : doctors_.all()) {
         if (lower(d.name) != want) continue;
-        returnSchedule = d.schedule;
+        auto it = schedules_.find(d);
+        if (it != schedules_.end()) return it->second;
     }
-    return returnSchedule;
+    return {};
 }
 
 DisplayState Hospital::display() const {

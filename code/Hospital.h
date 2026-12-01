@@ -16,6 +16,7 @@
 #include "Patient.h"
 #include "PatientQueue.h"
 #include "visual.h"
+#include <map>
 
 /**
  * @brief One patient currently being seen by a doctor.
@@ -96,6 +97,7 @@ public:
      * @return List of all the doctor's Appointments; empty if there is no match.
      */
     std::vector<Appointment> lookupSchedule(const std::string& name) const;
+    
 
 
     /// @return Current clock time in minutes since the start of day one.
@@ -114,6 +116,7 @@ private:
     BTree<Patient> patients_;             ///< patient records (B-tree)
     PatientQueue waiting_;                ///< waiting room, most urgent on top (heap)
     std::vector<Treatment> visits_;       ///< patients being seen right now
+    std::map<Doctor, std::vector<Appointment>> schedules_;
     int clock_;                           ///< minutes since midnight of day one
     int lastChecked_ = -1;                ///< arrivals up to this time are already in
     std::size_t discharged_ = 0;

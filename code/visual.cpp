@@ -119,7 +119,7 @@ void HospitalView::drawLookup(const string& query, const string& searched,
     if (schedule.size()>3) initialVal = schedule.size()-3;
     for (size_t i=initialVal; i<schedule.size(); i++){
         drawText(schedule.at(i).apptPatient.name + ": " + formatTime(schedule.at(i).startAppt) + " - " + formatTime(schedule.at(i).endAppt),
-                                    {600.f, top + 35.f + (i+1)*26.f}, 18);
+                                    {600.f, top + 35.f + (i - initialVal + 1)*26.f}, 18);
     }
 }
 

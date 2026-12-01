@@ -242,7 +242,7 @@ void BTree<T>::insertNonFull(Node* x, const T& k) {
         x->keys.insert(x->keys.begin() + idx, k);
     }
     else {
-        if(x->children[idx]->keys.size() == 2*t_ - 1){
+        if((int)x->children[idx]->keys.size() == 2*t_ - 1){
             splitChild(x, idx);
             if(x->keys[idx] < k){
                 idx++;
@@ -261,7 +261,7 @@ void BTree<T>::forEach(const std::function<void(const T&)>& visit) const {
 template <typename T>
 void BTree<T>::inorder(const Node* x, const std::function<void(const T&)>& visit) const {
     if(x == nullptr) return;
-    for(int i = 0; i < x->keys.size(); i++){
+    for(int i = 0; i < (int)x->keys.size(); i++){
         if (!x->leaf) {
             inorder(x->children[i], visit);
         }
@@ -349,7 +349,7 @@ void BTree<T>::removeFrom(Node* x, const T& k) {
         if((int)x->children[idx]->keys.size() < t_){
             fill(x, idx);
         } 
-        if (Last && idx > x->keys.size()) {
+        if (Last && idx > (int)x->keys.size()) {
             removeFrom(x->children[idx-1], k);
         }else {
             removeFrom(x->children[idx], k);
@@ -410,7 +410,7 @@ void BTree<T>::fill(Node* x, int idx) {
         borrowFromNext(x, idx);
     }
     else{
-        if(idx < x->keys.size()){
+        if(idx < (int)x->keys.size()){
             merge(x, idx);
         }
         else {
