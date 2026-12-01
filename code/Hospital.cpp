@@ -89,14 +89,19 @@ bool Hospital::busy(const Doctor& d) const {
 
 void Hospital::assignDoctors() {
     int timeOfDay = clock_ % (24 * 60);
-    for (const Doctor& d : doctors_.all()) {
+    for (Doctor& d : doctors_.all()) {
         if (waiting_.count() == 0) return;              // nobody left to see
         if (!d.onShift(timeOfDay) || busy(d)) continue; // off shift, or with a patient
 
         // the heap hands back the most urgent patient
         std::optional<Patient> next = waiting_.takeNext();
-        visits_.push_back({*next, d, clock_ + d.visitMinutes()});
+        //Appointment newAppt;
+        //newAppt.patientName
+        d.schedule.push_back({*next, clock_, clock_ + d.visitMinutes()});
+        
+        visits_.push_back({*next, d, clock_ + d.visitMinutes()});   
     }
+
 }
 
 std::optional<Patient> Hospital::findPatient(const std::string& name, int age,
@@ -173,6 +178,16 @@ std::vector<std::string> Hospital::lookup(const std::string& name) const {
         lines.push_back("    " + status);
     }
     return lines;
+}
+
+std::vector<Appointment> Hospital::lookupSchedule(const std::string& name) const {
+    std::vector<Appointment> returnSchedule;
+    std::string want = lower(name);
+    for (const Doctor& d : doctors_.all()) {
+        if (lower(d.name) != want) continue;
+        returnSchedule = d.schedule;
+    }
+    return returnSchedule;
 }
 
 DisplayState Hospital::display() const {

@@ -5,6 +5,17 @@
 #pragma once
 #include <iosfwd>
 #include <string>
+#include <vector>
+#include "Patient.h"
+
+/**
+ * @brief Holds data for an appointment attached to a given Doctor.
+ */
+struct Appointment {
+   Patient apptPatient;
+   int startAppt;
+   int endAppt;
+};
 
 /**
  * @brief One doctor, as read from a CSV line such as
@@ -20,6 +31,7 @@ struct Doctor {
     std::string shiftStart;   // as in the file, e.g. "10:00 PM" (display)
     std::string shiftEnd;
     int skillLevel = 3;       // 1 (junior) to 5 (expert); optional 7th CSV column
+    std::vector<Appointment> schedule;
 
     Doctor() = default;
 

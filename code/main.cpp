@@ -104,7 +104,8 @@ int main() {
         view.draw(hospital.display());
         // re-run the search every frame so the status stays current as time moves
         view.drawLookup(query, searched, searched.empty() ? std::vector<std::string>{}
-                                                          : hospital.lookup(searched));
+                                                          : hospital.lookup(searched), searched.empty() ? std::vector<Appointment>{}
+                                                                                                        : hospital.lookupSchedule(searched));
         window.display();
     }
 }

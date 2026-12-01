@@ -6,6 +6,7 @@
 #include <SFML/Graphics.hpp>
 #include <string>
 #include <vector>
+#include "Doctor.h"
 
 using namespace std;
 
@@ -50,9 +51,10 @@ class HospitalView {
         /// @param query what the user has typed so far
         /// @param searched the name last searched for (empty if none)
         /// @param results lines from Hospital::lookup for that name
+        /// @param schedule doctor's schedule from Hospital::lookupSchedule for that name
         /// output: nothing, draws to the window
         void drawLookup(const string& query, const string& searched,
-                        const vector<string>& results);
+                        const vector<string>& results, const vector<Appointment>& schedule);
 
     private:
         /// draws the clock in the top left

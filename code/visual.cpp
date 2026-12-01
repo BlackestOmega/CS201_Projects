@@ -95,7 +95,7 @@ void HospitalView::drawBeingSeen(const vector<Visit>& beingSeen) {
 }
 
 void HospitalView::drawLookup(const string& query, const string& searched,
-                              const vector<string>& results) {
+                              const vector<string>& results, const vector<Appointment>& schedule) {
     // the panel starts below the two lists, which fit 15 rows above y = 600
     float top = 610.f;
     if (query.empty() && searched.empty()) {
@@ -112,6 +112,14 @@ void HospitalView::drawLookup(const string& query, const string& searched,
     }
     for (size_t i = 0; i < results.size(); i++) {
         drawText(results[i], {20.f, top + 35.f + i * 26.f}, 18);
+    }
+    if (schedule.empty()) return;   //stops here if it's a patient, since they have no schedule
+    drawText("Schedule:", {600.f, top + 35.f}, 18);
+    size_t initialVal = 0;
+    if (schedule.size()>3) initialVal = schedule.size()-3;
+    for (size_t i=initialVal; i<schedule.size(); i++){
+        drawText(schedule.at(i).apptPatient.name + ": " + formatTime(schedule.at(i).startAppt) + " - " + formatTime(schedule.at(i).endAppt),
+                                    {600.f, top + 35.f + (i+1)*26.f}, 18);
     }
 }
 

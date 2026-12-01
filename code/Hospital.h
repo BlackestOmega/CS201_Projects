@@ -90,6 +90,14 @@ public:
      */
     std::vector<std::string> lookup(const std::string& name) const;
 
+    /**
+     * @brief Finds the Appointments a doctor has had so far.
+     * @param name Full name to search for (capital letters don't matter).
+     * @return List of all the doctor's Appointments; empty if there is no match.
+     */
+    std::vector<Appointment> lookupSchedule(const std::string& name) const;
+
+
     /// @return Current clock time in minutes since the start of day one.
     int time() const { return clock_; }
 
