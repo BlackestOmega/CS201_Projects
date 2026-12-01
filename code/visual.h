@@ -12,25 +12,25 @@ using namespace std;
 
 /// one patient being seen and the doctor seeing them
 struct Visit {
-    string patient;
-    string doctor;
+    string patient;   ///< patient's full name
+    string doctor;    ///< doctor's full name
     /// 0 = healthy, 10 = critical, picks the circle's color
     int condition;
 };
 
 /// one patient in the waiting room and how sick they are
 struct WaitingPatient {
-    string name;
+    string name;      ///< patient's full name
     /// 0 = healthy, 10 = critical, picks the circle's color
     int condition;
 };
 
 /// everything the window needs to draw one frame
 struct DisplayState {
-    int time;
+    int time;                         ///< clock time in minutes since midnight of day one
     /// patients in the order they'll be seen
     vector<WaitingPatient> waiting;
-    vector<Visit> beingSeen;
+    vector<Visit> beingSeen;          ///< current patient/doctor pairs
 };
 
 /// draws the hospital dashboard (clock, waiting list, being seen list)
@@ -47,11 +47,13 @@ class HospitalView {
         /// output: nothing, draws to the window
         void draw(const DisplayState& state);
 
-        /// draws the lookup box and its results along the bottom
+        /// draws the lookup box and its results along the bottom; for a doctor,
+        /// also draws their 3 most recent appointments in a "Schedule:" column
         /// @param query what the user has typed so far
         /// @param searched the name last searched for (empty if none)
         /// @param results lines from Hospital::lookup for that name
-        /// @param schedule doctor's schedule from Hospital::lookupSchedule for that name
+        /// @param schedule doctor's appointments from Hospital::lookupSchedule for
+        ///        that name, oldest first; empty for a patient or an unknown name
         /// output: nothing, draws to the window
         void drawLookup(const string& query, const string& searched,
                         const vector<string>& results, const vector<Appointment>& schedule);
@@ -90,8 +92,8 @@ class HospitalView {
         void drawLegend();
 
         // references so the view uses main's window and font instead of copies
-        sf::RenderWindow& window;
-        const sf::Font& font;
+        sf::RenderWindow& window;   ///< window everything is drawn into (owned by main)
+        const sf::Font& font;       ///< font for all text (owned by main)
     };
 
     /// fake data so the window can be tested

@@ -3,6 +3,8 @@ The patient and doctor lookup feature allows the user to type a name and view in
 
 The visual schedule for doctors is pulled up with the rest of the lookup information. It shows every appointment the doctor has had so far, as well as the start and end times for each. During the Hospital::assignDoctors() method, each appointment is saved as a Treatment to the vector visits_, but also the map of Appointment vectors schedules_. This new data structure keeps a separate vector of Appointment structs for each doctor, which can grow as necessary. When the lookup is performed, the schedule is printed at the lower-right of the screen, showing only the most recent few appointments in the interest of space.
 
+When a patient's visit ends, they're discharged from the hospital and their record is removed from the patient B-tree. Doctors can also be removed from the doctor B-tree with DoctorDB::remove, using their name, age and date of birth.
+
 2. What was each team members contribution?
 
 Joseph Mire added the patient and doctor lookup feature.

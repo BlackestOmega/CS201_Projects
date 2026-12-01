@@ -1,12 +1,17 @@
 /**
  * @file BTree.h
  * @author Matthew Carter
- * @brief Generic in-memory B-tree supporting insert, search and in-order traversal.
+ * @brief Generic in-memory B-tree supporting insert, search, delete and in-order traversal.
  *
- * 
+ * Follows CLRS (4th ed.) chapter 18: section 18.2 for search and insert,
+ * section 18.3 for deletion. Every node except the root holds between t-1 and
+ * 2t-1 keys, and all leaves are at the same depth. Insert splits full nodes on
+ * the way down; delete makes sure each child it enters has at least t keys, so
+ * neither ever has to walk back up the tree.
+ *
+ * Because BTree is a template, all of its code lives in this header.
  */
 #pragma once
-// BTree.h — simple B-tree
 
 #include <cstddef>
 #include <functional>
@@ -18,22 +23,25 @@
 
 /**
  * @brief A B-tree that stores unique keys of type T in sorted order.
- * 
- * @tparam T Key/record type.
+ *
+ * @tparam T Key/record type. Needs a default constructor, operator<,
+ *           operator== and operator<< (used by printLevels). Only the fields
+ *           those operators compare act as the key.
  */
 template <typename T>
 class BTree {
     /**
      * @brief One node of the tree.
-     * 
+     *
+     * Invariants: keys are sorted; a leaf has no children; an internal node has
+     * exactly keys.size() + 1 children.
      */
     struct Node {
-        std::vector<T> keys;
-        std::vector<Node*> children;
-        bool leaf;
+        std::vector<T> keys;          ///< Sorted keys stored in this node.
+        std::vector<Node*> children;  ///< Child pointers (empty for a leaf).
+        bool leaf;                    ///< True if this node has no children.
         /**
          * @brief Creates an empty node.
-         * 
          * @param isLeaf true if the node has no children
          */
         explicit Node(bool isLeaf) : leaf(isLeaf) {}
@@ -45,9 +53,8 @@ class BTree {
 
     /**
      * @brief Recursively searches the subtree rooted at x for key k.
-     * 
      * @param x Root of the subtree to search; may be nullptr.
-     * @param k Key to look for
+     * @param k Key to look for.
      * @return Pointer to the matching key inside the tree, or nullptr if not found.
      */
     const T* search(const Node* x, const T& k) const;
@@ -78,23 +85,120 @@ class BTree {
  * @param visit Function called once for each key.
  */
     void inorder(const Node* x, const std::function<void(const T&)>& visit) const;
-    
-    
+
 /**
  * @brief Frees x and every node below it (children before parent).
  * @param x Root of the subtree to free; nullptr is allowed and does nothing.
  */
     void destroy(Node* x);
-    int findIndex(const Node* x, const T& k) const;   
-    void removeFrom(Node* x, const T& k);            
-    void removeFromLeaf(Node* x, int idx);           
-    void removeFromInternal(Node* x, int idx);      
-    T predecessor(const Node* x, int idx) const;  
-    T successor(const Node* x, int idx) const;       
-    void fill(Node* x, int idx);                     
-    void borrowFromPrev(Node* x, int idx);            
-    void borrowFromNext(Node* x, int idx);            
-    void merge(Node* x, int idx); 
+
+    // ---- deletion helpers (CLRS 18.3) ----
+
+/**
+ * @brief Finds where k is, or would be, inside one node.
+ * @param x Node to look in (does not search its children).
+ * @param k Key to look for.
+ * @return Index of the first key that is not less than k; equals
+ *         x->keys.size() if k is bigger than every key in x.
+ */
+    int findIndex(const Node* x, const T& k) const;
+
+/**
+ * @brief Removes k from the subtree rooted at x.
+ *
+ * Handles CLRS cases 1 and 2 when k is in x, and case 3 when it is not:
+ * before descending, a child with only t-1 keys is given an extra key with
+ * fill(), so removing from it can never leave it too small.
+ *
+ * @param x Root of the subtree; has at least t keys unless it is the tree's root.
+ * @param k Key to remove.
+ * @pre k is somewhere in this subtree (remove() checks with find() first).
+ */
+    void removeFrom(Node* x, const T& k);
+
+/**
+ * @brief Case 1: removes a key from a leaf.
+ * @param x Leaf holding the key.
+ * @param idx Index of the key to remove in x->keys.
+ */
+    void removeFromLeaf(Node* x, int idx);
+
+/**
+ * @brief Case 2: removes a key from an internal node.
+ *
+ * 2a: if the left child has at least t keys, the key is replaced by its
+ * predecessor, which is then removed from the left child. 2b: otherwise, the
+ * same with the successor and the right child. 2c: if both children have t-1
+ * keys, they are merged around the key and the key is removed from the result.
+ *
+ * @param x Internal node holding the key.
+ * @param idx Index of the key to remove in x->keys.
+ */
+    void removeFromInternal(Node* x, int idx);
+
+/**
+ * @brief Largest key in the subtree to the left of x->keys[idx].
+ * @param x Internal node.
+ * @param idx Index of the key whose predecessor is wanted.
+ * @return A copy of the predecessor (rightmost key of the rightmost leaf
+ *         under x->children[idx]).
+ */
+    T predecessor(const Node* x, int idx) const;
+
+/**
+ * @brief Smallest key in the subtree to the right of x->keys[idx].
+ * @param x Internal node.
+ * @param idx Index of the key whose successor is wanted.
+ * @return A copy of the successor (leftmost key of the leftmost leaf
+ *         under x->children[idx + 1]).
+ */
+    T successor(const Node* x, int idx) const;
+
+/**
+ * @brief Case 3: gives x->children[idx] an extra key before descending into it.
+ *
+ * Borrows from the left sibling if it has a spare key, otherwise from the
+ * right sibling, otherwise merges with a sibling (the right one, or the left
+ * one if idx is the last child).
+ *
+ * @param x Parent node.
+ * @param idx Index of the child that has only t-1 keys.
+ */
+    void fill(Node* x, int idx);
+
+/**
+ * @brief Case 3a: moves one key from the left sibling into x->children[idx].
+ *
+ * The separator x->keys[idx-1] moves down to the front of the child and the
+ * sibling's last key moves up to replace it. For internal nodes, the
+ * sibling's last child pointer moves along with it.
+ *
+ * @param x Parent node.
+ * @param idx Index of the child receiving the key; must be greater than 0.
+ */
+    void borrowFromPrev(Node* x, int idx);
+
+/**
+ * @brief Case 3a: moves one key from the right sibling into x->children[idx].
+ *
+ * Mirror image of borrowFromPrev(): the separator x->keys[idx] moves down to
+ * the end of the child and the sibling's first key moves up to replace it.
+ *
+ * @param x Parent node.
+ * @param idx Index of the child receiving the key; must be less than x->keys.size().
+ */
+    void borrowFromNext(Node* x, int idx);
+
+/**
+ * @brief Merges x->children[idx], x->keys[idx] and x->children[idx+1] into one node.
+ *
+ * The left child ends up with 2t-1 keys; x loses one key and one child
+ * pointer, and the right child is deleted.
+ *
+ * @param x Parent node.
+ * @param idx Index of the left child of the pair; both children have t-1 keys.
+ */
+    void merge(Node* x, int idx);
 
 public:
     /**
@@ -125,14 +229,26 @@ public:
  * @warning The pointer can become invalid after the next insert, because splits
  *          move keys between nodes. Copy the value if you need to keep it.
  */
-    const T* find(const T& k) const; 
-    bool remove(const T& k); 
+    const T* find(const T& k) const;
+
+    /**
+     * @brief Removes a key from the tree.
+     *
+     * The tree gets shorter only here: if the root runs out of keys, its single
+     * child becomes the new root.
+     *
+     * @param k Key to remove (only its key fields need to be set).
+     * @return true if removed; false if k was not in the tree.
+     * @warning Like insert(), this can move keys between nodes, so pointers
+     *          returned by find() earlier may no longer be valid.
+     */
+    bool remove(const T& k);
 
     /**
  * @brief Calls visit on every key in ascending order.
  * @param visit Function called once per key.
  */       
-    void forEach(const std::function<void(const T&)>& visit) const;  // sorted order
+    void forEach(const std::function<void(const T&)>& visit) const;
    
     /**
  * @brief Number of keys stored in the tree.
@@ -150,7 +266,7 @@ public:
  * @brief Prints the tree one level per line for debugging, e.g. "[2] [6 | 8]".
  * @param os Stream to print to (e.g. std::cout).
  */
-    void printLevels(std::ostream& os) const; // debugging: one line per level
+    void printLevels(std::ostream& os) const;
 };
 
 // ---------------------------------------------------------------------------

@@ -115,8 +115,10 @@ void HospitalView::drawLookup(const string& query, const string& searched,
     }
     if (schedule.empty()) return;   //stops here if it's a patient, since they have no schedule
     drawText("Schedule:", {600.f, top + 35.f}, 18);
+    // only the last 3 appointments fit, so start 3 from the end
     size_t initialVal = 0;
     if (schedule.size()>3) initialVal = schedule.size()-3;
+    // (i - initialVal) numbers the shown rows 0, 1, 2 no matter where the loop starts
     for (size_t i=initialVal; i<schedule.size(); i++){
         drawText(schedule.at(i).apptPatient.name + ": " + formatTime(schedule.at(i).startAppt) + " - " + formatTime(schedule.at(i).endAppt),
                                     {600.f, top + 35.f + (i - initialVal + 1)*26.f}, 18);

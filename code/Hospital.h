@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstddef>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -16,15 +17,14 @@
 #include "Patient.h"
 #include "PatientQueue.h"
 #include "visual.h"
-#include <map>
 
 /**
  * @brief One patient currently being seen by a doctor.
  */
 struct Treatment {
-    Patient patient;
-    Doctor doctor;
-    int endsAt;   ///< clock time (minutes) when the visit is over
+    Patient patient;   ///< Patient being seen.
+    Doctor doctor;     ///< Doctor seeing them (a copy; the B-tree keeps the record).
+    int endsAt;        ///< Clock time (minutes) when the visit is over.
 };
 
 /**
@@ -34,7 +34,8 @@ struct Treatment {
  *  1. visits that are over end and those patients go home,
  *  2. every 15 minutes, everyone still waiting gets 1 worse (10 = critical),
  *  3. patients whose arrival time has come enter the waiting room,
- *  4. each doctor who is on shift and free takes the most urgent patient.
+ *  4. each doctor who is on shift and free takes the most urgent patient,
+ *     and the visit is added to that doctor's schedule.
  */
 class Hospital {
 public:
@@ -92,32 +93,62 @@ public:
     std::vector<std::string> lookup(const std::string& name) const;
 
     /**
-     * @brief Finds the Appointments a doctor has had so far.
+     * @brief Every appointment a doctor has had so far, oldest first.
+     *
+     * If two doctors share a name, the schedule of the first one (in key
+     * order) that has any appointments is returned.
+     *
      * @param name Full name to search for (capital letters don't matter).
-     * @return List of all the doctor's Appointments; empty if there is no match.
+     * @return The doctor's appointments; empty if no doctor has that name or
+     *         they haven't seen anyone yet (and always empty for a patient's name).
      */
     std::vector<Appointment> lookupSchedule(const std::string& name) const;
-    
 
-
-    /// @return Current clock time in minutes since the start of day one.
+    /**
+     * @brief Current simulation time.
+     * @return Minutes since midnight of day one.
+     */
     int time() const { return clock_; }
 
-    /// @return How many patients have been treated and sent home.
+    /**
+     * @brief How many patients have been treated and sent home.
+     * @return Number of finished visits.
+     */
     std::size_t dischargedCount() const { return discharged_; }
 
 private:
-    void finishVisits();                  // step 1
-    void admitArrivals();                 // step 3
-    void assignDoctors();                 // step 4
-    bool busy(const Doctor& d) const;     // is d already seeing someone?
+    /// @brief Step 1: ends every visit whose time is up and counts those patients as discharged.
+    void finishVisits();
 
-    DoctorDB doctors_;                    ///< doctor records (B-tree)
-    BTree<Patient> patients_;             ///< patient records (B-tree)
-    PatientQueue waiting_;                ///< waiting room, most urgent on top (heap)
-    std::vector<Treatment> visits_;       ///< patients being seen right now
+    /// @brief Step 3: moves patients whose arrival time has come into the waiting room.
+    void admitArrivals();
+
+    /**
+     * @brief Step 4: each free, on-shift doctor takes the most urgent waiting patient.
+     *
+     * Each new visit goes into visits_ (current visits) and schedules_
+     * (the doctor's permanent history).
+     */
+    void assignDoctors();
+
+    /**
+     * @brief Whether a doctor is already seeing someone.
+     * @param d Doctor to check (compared by key).
+     * @return true if d appears in visits_.
+     */
+    bool busy(const Doctor& d) const;
+
+    DoctorDB doctors_;                    ///< Doctor records (B-tree).
+    BTree<Patient> patients_;             ///< Patient records (B-tree).
+    PatientQueue waiting_;                ///< Waiting room, most urgent on top (heap).
+    std::vector<Treatment> visits_;       ///< Patients being seen right now.
+
+    /// Every appointment each doctor has had, oldest first. Kept here rather
+    /// than inside Doctor because DoctorDB only hands out copies of doctors.
+    /// Keyed by Doctor, whose operator< compares only (name, age, dob).
     std::map<Doctor, std::vector<Appointment>> schedules_;
-    int clock_;                           ///< minutes since midnight of day one
-    int lastChecked_ = -1;                ///< arrivals up to this time are already in
-    std::size_t discharged_ = 0;
+
+    int clock_;                           ///< Minutes since midnight of day one.
+    int lastChecked_ = -1;                ///< Arrivals up to this time are already in.
+    std::size_t discharged_ = 0;          ///< Patients treated and sent home.
 };

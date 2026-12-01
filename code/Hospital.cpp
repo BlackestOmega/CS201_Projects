@@ -63,6 +63,9 @@ void Hospital::step(int minutes) {
 void Hospital::finishVisits() {
     // remove every visit that's over; those patients leave the hospital
     auto over = [&](const Treatment& t) { return t.endsAt <= clock_; };
+    for (const Treatment& t: visits_){
+        if (over(t)) patients_.remove(t.patient);
+    }
     discharged_ += std::count_if(visits_.begin(), visits_.end(), over);
     visits_.erase(std::remove_if(visits_.begin(), visits_.end(), over), visits_.end());
 }
@@ -97,10 +100,9 @@ void Hospital::assignDoctors() {
         std::optional<Patient> next = waiting_.takeNext();
         int ends = clock_ + d.visitMinutes();
 
-        schedules_[d].push_back({*next, clock_, ends});
-        visits_.push_back({*next, d, ends});
+        schedules_[d].push_back({*next, clock_, ends});   // permanent record
+        visits_.push_back({*next, d, ends});              // current visit
     }
-
 }
 
 std::optional<Patient> Hospital::findPatient(const std::string& name, int age,
@@ -113,13 +115,21 @@ std::optional<Patient> Hospital::findPatient(const std::string& name, int age,
     return std::nullopt;
 }
 
-// turns minutes into hh:mm (24 hour), same format as the window's clock
+/**
+ * @brief Formats a clock time as hh:mm (24 hour), the same format as the window's clock.
+ * @param minutes Minutes since midnight; wraps after 24 hours.
+ * @return The time, e.g. "08:05".
+ */
 static std::string clockText(int minutes) {
     int h = (minutes / 60) % 24, m = minutes % 60;
     return (h < 10 ? "0" : "") + std::to_string(h) + ":" + (m < 10 ? "0" : "") + std::to_string(m);
 }
 
-// lowercase copy, so "john martin" matches "John Martin"
+/**
+ * @brief Lowercase copy of a string, so "john martin" matches "John Martin".
+ * @param s Text to convert (taken by value, so the caller's string is unchanged).
+ * @return s with every letter in lowercase.
+ */
 static std::string lower(std::string s) {
     for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return s;
@@ -183,10 +193,11 @@ std::vector<Appointment> Hospital::lookupSchedule(const std::string& name) const
     std::string want = lower(name);
     for (const Doctor& d : doctors_.all()) {
         if (lower(d.name) != want) continue;
+        // find() instead of [] so a lookup never inserts an empty schedule
         auto it = schedules_.find(d);
         if (it != schedules_.end()) return it->second;
     }
-    return {};
+    return {};   // no such doctor, or no appointments yet
 }
 
 DisplayState Hospital::display() const {

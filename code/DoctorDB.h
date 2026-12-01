@@ -20,12 +20,12 @@
  * @brief Summary of a CSV load.
  */
 struct LoadResult {
-    int loaded = 0;
-    int skipped = 0;       // bad lines + duplicates
-    int firstBadLine = 0;  // 1-based line number of the first bad line (0 = none)
-    std::string error;     // set if the file couldn't be opened
+    int loaded = 0;        ///< Records successfully added.
+    int skipped = 0;       ///< Malformed lines plus duplicate keys.
+    int firstBadLine = 0;  ///< 1-based line number of the first skipped line; 0 if none.
+    std::string error;     ///< Set if the file could not be opened; empty otherwise.
 
-     /**
+    /**
      * @brief Whether the file was opened successfully.
      * @return true if error is empty.
      */
@@ -37,7 +37,7 @@ struct LoadResult {
  */
 class DoctorDB {
 public:
-      /**
+    /**
      * @brief Creates an empty database.
      * @param minDegree Minimum degree t for the underlying B-tree.
      */
@@ -60,8 +60,8 @@ public:
      * @param d Doctor to add.
      * @return true if added; false if a doctor with the same key already exists.
      */
-    bool add(const Doctor& d);       
-    
+    bool add(const Doctor& d);
+
     /**
      * @brief Finds a doctor by exact key.
      * @param name Full name.
@@ -69,8 +69,8 @@ public:
      * @param dob Date of birth, YYYY-MM-DD.
      * @return A copy of the doctor, or std::nullopt if not found.
      */
-    std::optional<Doctor> find(const std::string& name, int age, const std::string& dob) const; 
-    
+    std::optional<Doctor> find(const std::string& name, int age, const std::string& dob) const;
+
     /**
      * @brief Finds every doctor with the given name.
      * @param name Full name to match exactly.
